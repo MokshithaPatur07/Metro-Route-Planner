@@ -1,155 +1,159 @@
 #include "MetroSystem.h"
 
-// ============================================================
-// Helper: Display the main menu
-// ============================================================
+#include <cstdlib>
+#include <sstream>
+#include <limits>
+
 void displayMenu() {
-    cout << "METRO ROUTE PLANNER\n";
-    cout << "1. Add Station \n";
-    cout << "2. Add Route\n";
-    cout << "3. Display Metro Map \n";
-    cout << "4. Find Shortest Route\n";
-    cout << "5. BFS Traversal\n";
-    cout << "6. DFS Traversal \n";
-    cout << "7. Search Station\n";
-    cout << "8. Network Statistics\n";
-    cout << "9. Exit  \n";
-    
-    cout << "  Enter your choice: ";
+    cout << "\n====================================================\n";
+    cout << "              METRO ROUTE PLANNER\n";
+    cout << "             Hyderabad Metro Network\n";
+    cout << "====================================================\n";
+    cout << "  1. Find Shortest Route\n";
+    cout << "  2. View All Connections (Text)\n";
+    cout << "  3. Open Visual Metro Map\n";
+    cout << "  4. Explore Metro Lines (see README for line order)\n";
+    cout << "  5. BFS Traversal\n";
+    cout << "  6. DFS Traversal\n";
+    cout << "  7. Search Station\n";
+    cout << "  8. Add Station\n";
+    cout << "  9. Add Route\n";
+    cout << " 10. Network Statistics\n";
+    cout << "  0. Exit\n";
+    cout << "----------------------------------------------------\n";
+    cout << "  Enter choice: ";
 }
 
-// ============================================================
-// Helper: Read a full line of input safely
-// ============================================================
 string getInput(const string& prompt) {
     string input;
     cout << prompt;
-    getline(cin, input);
+    if (!getline(cin, input)) {
+        cout << "\nInput closed. Goodbye!\n";
+        exit(0);
+    }
     return input;
 }
 
-// ============================================================
-// Main Function
-// ============================================================
+template <typename Number>
+bool parseNumber(const string& text, Number& value) {
+    istringstream stream(text);
+    char extra;
+    return (stream >> value) && !(stream >> extra);
+}
+
+struct LineStop { const char* name; double kmFromPrevious; };
+
+void addLine(MetroSystem& metro, const string& line, const vector<LineStop>& stops) {
+    for (size_t i = 0; i < stops.size(); ++i) {
+        if (!metro.hasStation(stops[i].name)) metro.addStation(stops[i].name, false);
+        if (i > 0) metro.addRoute(stops[i - 1].name, stops[i].name,
+                                  stops[i].kmFromPrevious, line, false);
+    }
+}
+
+void loadSampleNetwork(MetroSystem& metro) {
+    addLine(metro, "Red Line", {
+        {"Miyapur",0},{"JNTU College",1.8},{"KPHB Colony",1.2},{"Kukatpally",1.5},
+        {"Balanagar",1.3},{"Moosapet",0.9},{"Bharat Nagar",1.0},{"Erragadda",1.1},
+        {"ESI Hospital",0.9},{"SR Nagar",1.0},{"Ameerpet",1.0},{"Punjagutta",1.0},
+        {"Irrum Manzil",0.9},{"Khairatabad",1.1},{"Lakdi-ka-pul",1.2},{"Assembly",1.0},
+        {"Nampally",1.0},{"Gandhi Bhavan",0.8},{"Osmania Medical College",0.9},
+        {"MGBS",1.0},{"Malakpet",1.4},{"New Market",1.0},{"Musarambagh",1.1},
+        {"Dilsukhnagar",1.3},{"Chaitanyapuri",0.9},{"Victoria Memorial",1.2},{"LB Nagar",1.3}
+    });
+    addLine(metro, "Blue Line", {
+        {"Nagole",0},{"Uppal",1.0},{"Stadium",1.0},{"NGRI",1.0},{"Habsiguda",1.2},
+        {"Tarnaka",1.5},{"Mettuguda",1.6},{"Secunderabad East",1.3},{"Parade Ground",1.6},
+        {"Paradise",1.1},{"Rasoolpura",1.0},{"Prakash Nagar",1.1},{"Begumpet",1.2},
+        {"Ameerpet",1.5},{"Madhura Nagar",1.2},{"Yusufguda",1.1},
+        {"Road No 5 Jubilee Hills",1.2},{"Jubilee Hills Check Post",0.9},
+        {"Peddamma Gudi",1.0},{"Madhapur",1.1},{"Durgam Cheruvu",1.0},
+        {"HITEC City",1.4},{"Raidurg",1.5}
+    });
+    addLine(metro, "Green Line", {
+        {"JBS Parade Ground",0},{"Secunderabad West",1.1},{"Gandhi Hospital",1.3},
+        {"Musheerabad",1.2},{"RTC X Roads",1.4},{"Chikkadpally",1.0},
+        {"Narayanguda",1.1},{"Sultan Bazaar",1.3},{"MGBS",1.4}
+    });
+    metro.addRoute("Parade Ground", "JBS Parade Ground", 0.3, "Walk", false);
+}
+
+void pauseForMenu() {
+    cout << "\nPress Enter to return to the main menu...";
+    string ignored;
+    getline(cin, ignored);
+}
+
 int main() {
     MetroSystem metro;
-    int choice;
+    loadSampleNetwork(metro);
+    cout << "\nWelcome to Metro Route Planner.\n";
+    cout << "Sample Hyderabad network loaded (distances are estimates).\n";
 
-    cout << "\n  Welcome to Metro Route Planner!\n";
-    cout << "  (You can type station names with spaces)\n";
-
-    // Pre-load sample Mumbai metro data for demonstration
-    cout << "\n  [Loading sample Mumbai Metro data...]\n";
-    metro.addStation("Mumbai Central");
-    metro.addStation("Dadar");
-    metro.addStation("Andheri");
-    metro.addStation("Bandra");
-    metro.addStation("Ghatkopar");
-    metro.addStation("Kurla");
-    metro.addRoute("Mumbai Central", "Dadar",   5);
-    metro.addRoute("Dadar",          "Andheri", 8);
-    metro.addRoute("Andheri",        "Bandra",  4);
-    metro.addRoute("Bandra",         "Ghatkopar", 10);
-    metro.addRoute("Dadar",          "Kurla",   6);
-    metro.addRoute("Kurla",          "Ghatkopar", 3);
-    cout << "  [Sample data loaded successfully!]\n";
-
-    do {
+    while (true) {
         displayMenu();
-
-        // Validate integer input
-        if (!(cin >> choice)) {
-            cin.clear();
-            cin.ignore(1000, '\n');
-            cout << "[Error] Invalid input. Please enter a number (1-9).\n";
+        int choice = -1;
+        if (!parseNumber(getInput(""), choice)) {
+            cout << "[Error] Please enter a valid menu number.\n";
             continue;
         }
-        cin.ignore(1000, '\n'); // flush leftover newline
-
+        if (choice == 0) {
+            cout << "\nThank you for using Metro Route Planner. Goodbye!\n";
+            break;
+        }
         switch (choice) {
-
-            // --------------------------------------------------
-            case 1: { // Add Station
-                string name = getInput("  Enter station name: ");
-                if (name.empty()) {
-                    cout << "[Error] Station name cannot be empty.\n";
-                } else {
-                    metro.addStation(name);
-                }
-                break;
-            }
-
-            // --------------------------------------------------
-            case 2: { // Add Route
-                string src  = getInput("  Enter source station      : ");
-                string dest = getInput("  Enter destination station : ");
-                int dist;
-                cout << "  Enter distance (km)        : ";
-                if (!(cin >> dist)) {
-                    cin.clear();
-                    cin.ignore(1000, '\n');
-                    cout << "[Error] Invalid distance. Please enter a number.\n";
-                } else {
-                    cin.ignore(1000, '\n');
-                    metro.addRoute(src, dest, dist);
-                }
-                break;
-            }
-
-            // --------------------------------------------------
-            case 3: { // Display Metro Map
-                metro.displayMetroMap();
-                break;
-            }
-
-            // --------------------------------------------------
-            case 4: { // Find Shortest Route
-                string src  = getInput("  Enter source station      : ");
-                string dest = getInput("  Enter destination station : ");
+            case 1: {
+                string src = getInput("Starting station: ");
+                string dest = getInput("Destination station: ");
                 metro.findShortestPath(src, dest);
                 break;
             }
-
-            // --------------------------------------------------
-            case 5: { // BFS Traversal
-                string start = getInput("  Enter starting station for BFS: ");
-                metro.bfsTraversal(start);
+            case 2:
+                metro.displayMetroMap();
+                break;
+            case 3: {
+                if (metro.exportVisualMapData()) {
+#ifdef _WIN32
+                    const int result = system("start \"\" \"index.html\"");
+                    if (result != 0) cout << "Open index.html manually from this project folder.\n";
+#else
+                    cout << "Open index.html in your web browser to view the map.\n";
+#endif
+                }
                 break;
             }
-
-            // --------------------------------------------------
-            case 6: { // DFS Traversal
-                string start = getInput("  Enter starting station for DFS: ");
-                metro.dfsTraversal(start);
+            case 4:
+                cout << "\nMetro lines are shown in the visual map. Choose option 3 to explore them.\n";
+                break;
+            case 5:
+                metro.bfsTraversal(getInput("Starting station for BFS: "));
+                break;
+            case 6:
+                metro.dfsTraversal(getInput("Starting station for DFS: "));
+                break;
+            case 7:
+                metro.searchStation(getInput("Station name to search: "));
+                break;
+            case 8:
+                metro.addStation(getInput("New station name: "));
+                break;
+            case 9: {
+                string src = getInput("Source station: ");
+                string dest = getInput("Destination station: ");
+                double distance = 0;
+                if (!parseNumber(getInput("Distance in km: "), distance))
+                    cout << "[Error] Enter a valid numeric distance.\n";
+                else
+                    metro.addRoute(src, dest, distance);
                 break;
             }
-
-            // --------------------------------------------------
-            case 7: { // Search Station
-                string name = getInput("  Enter station name to search: ");
-                metro.searchStation(name);
-                break;
-            }
-
-            // --------------------------------------------------
-            case 8: { // Network Statistics
+            case 10:
                 metro.displayNetworkStats();
                 break;
-            }
-
-            // --------------------------------------------------
-            case 9: { // Exit
-                cout << "\n  Thank you for using Metro Route Planner. Goodbye!\n\n";
-                break;
-            }
-
-            // --------------------------------------------------
-            default: {
-                cout << "[Error] Invalid choice. Please enter a number between 1 and 9.\n";
-            }
+            default:
+                cout << "[Error] Choose a number from 0 to 10.\n";
         }
-
-    } while (choice != 9);
-
+        if (choice >= 1 && choice <= 10) pauseForMenu();
+    }
     return 0;
 }
